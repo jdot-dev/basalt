@@ -55,7 +55,9 @@ def over_read(stderr):
 
 
 def qwen_kv_bytes(basalt, model, env, resident, slots=1):
+    # Compare fully backed slots on an idle card, not the elastic pool's starting allocation.
     p, _ = plan(basalt, model, env, "--gpu", "0", "--kv", "int8", "--spec", "0", "--max-running", str(slots),
+                "--kv-pool", "full", "--plan-reclaim-mib", "0:131072",
                 "--max-context", "262144", "--kv-resident", str(resident))
     # The alternative formats inherit the requested window. K8V4 cannot stream.
     k8v4 = p["memory"]["largest_context"]["k8v4"]
@@ -133,7 +135,6 @@ def main():
                     if invalid["memory"] is not None or "--kv-resident" not in invalid["memory_reason"]:
                         print(f"FAIL {pack}: K8V4 with streaming should be unavailable")
                         failed += 1
-                    # Two positive windows keep elastic KV out of the comparison.
                     streamed = qwen_kv_bytes(basalt, copy, env, 65536)
                     full = qwen_kv_bytes(basalt, copy, env, 262144)
                     if not 0 < streamed < full:
